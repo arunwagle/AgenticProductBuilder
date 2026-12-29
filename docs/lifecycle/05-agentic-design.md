@@ -50,6 +50,8 @@ Create a permissions table for each role showing readable inputs, writable resou
 
 Describe each tool with a versioned request, response, failure and possible side effect. Distinguish read-only lookups from operations that change durable state. For integrations such as MemoryCurator, verify the real import contract before assuming a locally generated draft can be consumed directly.
 
+Reuse the verified connector selections from step 18. Check the actual tool schema, data boundary, authentication, rate limits and denial paths. Document unsupported operations and choose a labeled local fallback where feasible. Never generate a custom connector or substitute a direct API wrapper.
+
 **Evidence for review** — Specify allowed inputs, outputs, side effects and failure modes.
 
 ## Step 35 · Define delegation contracts

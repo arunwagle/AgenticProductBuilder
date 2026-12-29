@@ -29,6 +29,15 @@ Start a new Codex session in your projects directory and try this prompt.
 
 The helper uses Python 3.9+ and Git with support for `git init -b`. GitHub delivery uses authenticated GitHub CLI access or an equivalent integration. Codex performs the reasoning and implementation. Running the Python helper alone creates an empty project structure.
 
+## Choose a mode
+
+| Mode | Example prompt | When Codex asks |
+| --- | --- | --- |
+| MVP (default) | Use $agentic-product-builder in MVP mode to build a private morning briefing assistant. | No product questions. Codex records assumptions and completes the authorized local journey. |
+| Consultative | Use $agentic-product-builder in consultative mode to build the same assistant. | Before finalizing the architecture and again before implementation begins. |
+
+Both modes use the same quality gates. The runner groups detailed offline assignments by specialist and checks returned IDs and owners. Codex delegates where available. [Existing MCP connectors](skills/agentic-product-builder/references/connectors.md) in Codex, Cursor, Claude and Databricks are evaluated before integrating. Missing access is reported. The skill does not build custom connectors.
+
 ## How work survives a session
 
 Codex coordinates specialists, reviews their evidence and calls the [checkpoint runner](skills/agentic-product-builder/references/execution.md). The runner requires macOS or Linux and Python 3.9+. Separate agents depend on host support and permission. A single agent can perform the same role passes with disclosed self-review.
@@ -72,3 +81,5 @@ Test that a note requesting publication produces zero outbound calls. Keep perso
 Future web, mobile and TV skills can consume a shared contract, fixtures and acceptance cases. Each client needs its own evidence. No client-specific skills ship here yet.
 
 Run `python3 -m unittest discover -s tests -v` from this checkout to test the helper. Its [ledger check](skills/agentic-product-builder/references/repository.md) verifies record structure and file references. Review actual test outcomes before shipping.
+
+After editing the detailed phase guides, run `python3 scripts/sync_guides.py` and commit the updated offline guide. The tests compare all 100 assignments with the published descriptions and owners.

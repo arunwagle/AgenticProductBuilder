@@ -18,6 +18,8 @@ Choose a working name that is easy to distinguish in a repository list and a com
 
 Inspect the active account, existing remotes, branch and destination before creating anything. Confirm the intended visibility and authority to push. For an existing repository compare its identity with the brief. After a failed network request, inspect the destination before retrying so a successful creation is not repeated.
 
+Check existing GitHub MCP tools and managed connectors first. For repository administration, use an already authorized host tool or GitHub CLI if necessary. Do not build an integration for this setup task.
+
 **Evidence for review** — Verify owner, visibility and remote against authorization, or document local-only scope.
 
 ## Step 10 · Establish repository conventions

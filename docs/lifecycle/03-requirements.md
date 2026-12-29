@@ -42,6 +42,8 @@ Turn policy statements into examples near the boundary. If a daily spending cap 
 
 Inventory every input and output, including third-party APIs and local files. Record format, identity, ownership, freshness, permissions and expected availability. For each unavailable source, decide whether the product should stop, return a partial result with a warning or use an authorized cached copy.
 
+Before designing any integration, inventory existing MCP tools and managed connectors in Codex, Cursor, Claude and Databricks for each exact operation. Distinguish an available development tool from a connector usable by the deployed product. Record a source, permitted scopes and a safe capability check or the reason access is unknown. Do not write a connector.
+
 **Evidence for review** — List sources, owners, formats, permissions and availability assumptions.
 
 ## Step 19 · Identify security, privacy and compliance obligations

@@ -12,10 +12,14 @@ import sys
 import tempfile
 
 from project import check, require
+from integrations import check_inventory, check_usage
+from assignments import dispatch, fingerprint, load_briefs, result_identity, upgrade
 
 REF = Path(__file__).resolve().parents[1] / "references"
 REVIEW = {6, 10, 12, 13}
 RUN = {10, 11, 13}
+CONSULT = {6: "45", 9: "66"}
+MODES = ("mvp", "consultative")
 ENDS = [7, 13, 21, 28, 38, 45, 54, 60, 66, 73, 81, 86, 91, 95, 100]
 
 
@@ -85,10 +89,15 @@ def delivery_snapshot(root):
     return {name: evidence(root, name) for name in sorted(paths)}
 
 
-def validate(root, state, steps):
+def validate(root, state, steps, briefs):
     phase = state["phase"]
-    require(state["version"] == 1 and 1 <= phase <= 16 and
+    require(state["version"] == 2 and 1 <= phase <= 16 and
             set(state["gates"]) == {str(i) for i in range(1, phase)}, "Invalid checkpoint")
+    if state["product_mode"] == "consultative":
+        for prior in CONSULT:
+            if prior < phase:
+                require(state["consultations"].get(str(prior), {}).get("answer"),
+                        f"Missing user decision for phase {prior}")
     stale = []
     for number, (p, *_) in steps.items():
         record = state["records"].get(number)
@@ -96,6 +105,9 @@ def validate(root, state, steps):
         if p < phase:
             require(record and record["status"] in ("done", "na"), "Incomplete prior phase")
         if record and record["status"] != "blocked":
+            if record.get("mode") != "legacy":
+                if record.get("digest") != fingerprint(briefs[number]) or record.get("owner") != steps[number][1]:
+                    stale.append(p)
             try:
                 if evidence(root, record["file"]) != record["sha256"]:
                     stale.append(p)
@@ -113,11 +125,11 @@ def validate(root, state, steps):
             except (ValueError, OSError):
                 stale.append(p)
     if phase > 10:
-        require(check(root, "docs/delivery.json") == 0, "Reassess delivery and reopen phase 10")
+        require(check(root, "docs/delivery.json", quiet=True) == 0, "Reassess delivery and reopen phase 10")
         if delivery_snapshot(root) != state["gates"]["10"]["ledger"]:
             stale.append(10)
     if stale:
-        raise ValueError(f"Evidence changed. Reassess and reopen phase {min(stale)}")
+        raise ValueError(f"Evidence or assignment changed. Reassess and reopen phase {min(stale)}")
 
 
 def document(root, row):
@@ -130,7 +142,7 @@ def note(value):
     return value.strip()
 
 
-def record(root, state, steps, rows):
+def record(root, state, steps, briefs, rows):
     require(isinstance(rows, list) and rows, "Expected a nonempty JSON array")
     seen = set()
     for row in rows:
@@ -143,9 +155,38 @@ def record(root, state, steps, rows):
                                               88, 92, 93, 94, 95, 96, 99, 100},
                 f"Required step {n} cannot be excluded")
         item = {"status": status, "result": note(row["result"])}
+        item.update(result_identity(state, n, row, briefs[n]))
         if status != "blocked":
             item.update(document(root, row))
+            if n == "18":
+                item.update(check_inventory(row))
+            if n in ("34", "71"):
+                inventory = state["records"]["18"].get("integrations")
+                require(inventory is not None, "Reopen phase 3 for legacy connector discovery")
+                item.update(check_usage(row, inventory))
         state["records"][n] = item
+        del state["assignments"][n]
+
+
+def waiting(state):
+    phase = state["phase"]
+    if state["product_mode"] == "consultative" and phase in CONSULT:
+        if not state["consultations"].get(str(phase), {}).get("answer"):
+            return CONSULT[phase]
+    return None
+
+
+def consult(state, action, pending):
+    last = waiting(state)
+    require(last and pending == [last], "Complete the proposal steps before consultation")
+    key = str(state["phase"])
+    thread = state["consultations"].setdefault(key, {})
+    if action == "ask":
+        require(not thread, "Question already saved. Resume to retrieve it")
+        thread["question"] = note(sys.stdin.read())
+    else:
+        require(thread.get("question"), "Save the question before recording the user reply")
+        thread["answer"] = note(sys.stdin.read())
 
 
 def gate(root, state, args):
@@ -175,6 +216,7 @@ def gate(root, state, args):
         run = subprocess.run(args.run, cwd=root, timeout=args.timeout, stdin=subprocess.DEVNULL)
         require(run.returncode == 0, f"Check failed with exit {run.returncode}")
         result.update(exit=0, command=args.run)
+    state["assignments"] = {}
     state["gates"][str(p)] = result
     state["phase"] += 1
 
@@ -182,9 +224,13 @@ def gate(root, state, args):
 def reopen(state, steps, phase, reason):
     require(1 <= phase <= min(state["phase"], 15), "Invalid restart phase")
     state["history"].append(dict(phase=phase, reason=note(reason),
+                                 consultations={k: v for k, v in state["consultations"].items()
+                                                if int(k) >= phase},
                                  records={n: v for n, v in state["records"].items()
                                           if steps[n][0] >= phase},
                                  gates={n: v for n, v in state["gates"].items() if int(n) >= phase}))
+    state["consultations"] = {k: v for k, v in state["consultations"].items() if int(k) < phase}
+    state["assignments"] = {}
     state["phase"] = phase
     state["records"] = {n: v for n, v in state["records"].items() if steps[n][0] < phase}
     state["gates"] = {n: v for n, v in state["gates"].items() if int(n) < phase}
@@ -192,35 +238,61 @@ def reopen(state, steps, phase, reason):
 
 def execute(args, path):
     roles, phases, steps = catalog()
+    briefs = load_briefs(REF, roles, phases, steps)
     root, action = args.root, args.action
+    require(not args.mode or action == "start", "Mode is saved at start. Resume uses the saved mode")
     if action == "start":
         require(not path.exists(), "Checkpoint exists. Use resume")
-        state = dict(version=1, phase=1, records={}, gates={}, history=[])
+        state = dict(version=2, assignments={}, product_mode=args.mode or "mvp",
+                     consultations={}, phase=1, records={}, gates={}, history=[])
         save(path, state)
     else:
         state = json.loads(path.read_text())
+        upgrade(state, steps)
+    require(state["product_mode"] in MODES, "Invalid product mode")
     if action == "reopen":
         reopen(state, steps, args.phase, args.reason)
     if action == "record":
-        record(root, state, steps, json.load(sys.stdin))
-    validate(root, state, steps)
+        rows = json.load(sys.stdin)
+        if waiting(state):
+            require(all(str(row["step"]) != waiting(state) for row in rows),
+                    "Await the user reply before finalizing")
+        record(root, state, steps, briefs, rows)
+    validate(root, state, steps, briefs)
     p = state["phase"]
     pending = [n for n, spec in steps.items() if spec[0] == p and
                state["records"].get(n, {}).get("status") not in ("done", "na")]
+    if action in ("ask", "answer"):
+        consult(state, action, pending)
+        save(path, state)
+    if action == "dispatch":
+        hold = waiting(state)
+        require(not hold or str(args.step) != hold, "Await the user reply before finalizing")
+        groups = dispatch(state, briefs, [n for n in pending if n != hold], args.step)
+        save(path, state)
+        print(json.dumps(groups, indent=2, ensure_ascii=False))
+        return 0
     if action == "gate":
-        require(p <= 15 and not pending, f"No open gate or unfinished steps {pending}")
+        require(not waiting(state) and p <= 15 and not pending, f"No open gate or unfinished steps {pending}")
         gate(root, state, args)
-        validate(root, state, steps)
+        validate(root, state, steps, briefs)
     if action in ("reopen", "gate", "record"):
         save(path, state)
     if action == "brief":
         phase, owner, task, proof = steps[str(args.step)]
         require(phase == p, "Select an active step")
-        print(owner, roles[owner].strip(), task, "Acceptance: " + proof, sep="\n")
+        print(json.dumps(briefs[str(args.step)], indent=2, ensure_ascii=False))
         return 0
     if action == "gate":
         print(f"Passed phase {p}")
         return 0
+    print("Product mode:", state["product_mode"])
+    if waiting(state):
+        question = state["consultations"].get(str(p), {}).get("question")
+        print(f"Step {waiting(state)} awaits user input.", question or "Prepare the proposal first.")
+    legacy = [n for n, row in state["records"].items() if row.get("mode") == "legacy"]
+    if legacy:
+        print(f"{len(legacy)} legacy results predate detailed assignments. Reopen to requalify.")
     if p == 16:
         print("All 15 gates closed. Inspect exclusions and scope before claiming release.")
         return 0
@@ -235,8 +307,9 @@ def execute(args, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices="start resume brief record gate reopen check".split())
+    parser.add_argument("action", choices="start resume brief dispatch ask answer record gate reopen check".split())
     parser.add_argument("root", type=Path)
+    parser.add_argument("--mode", choices=MODES)
     parser.add_argument("--step", type=int)
     parser.add_argument("--phase", type=int)
     parser.add_argument("--reason")
@@ -248,7 +321,7 @@ def main():
         args.root = args.root.resolve(strict=True)
         with locked(args.root) as path:
             return execute(args, path)
-    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+    except (AttributeError, OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         print(f"Lifecycle error — {error}", file=sys.stderr)
         return 1
 

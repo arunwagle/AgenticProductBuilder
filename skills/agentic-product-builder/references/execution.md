@@ -5,29 +5,37 @@ Set `L` to the absolute path of this skill's scripts/lifecycle.py and run from t
 ## Start, dispatch, resume
 
 ```sh
-python3 "$L" start .
+python3 "$L" start . --mode mvp
 python3 "$L" resume .
-python3 "$L" brief . --step 1
+python3 "$L" dispatch .
 ```
 
 Start once, including for existing repositories. Import existing work by checking it against the catalog in order. Preserve the existing delivery ledger. On later sessions use resume, inspect .apb/state.json for completed results and blocked reasons, review Git changes and verify the latest working example before continuing. A checkpoint is not authority to repeat a side effect. Inspect the destination before retrying an interrupted push, migration, purchase or release.
 
-For each active phase, group related steps by owner. Give each worker its generated briefs, scope, acceptance cases, allowed paths and limits. Return step IDs, observed result, evidence path, unresolved issues and suggested next action. The coordinator reconciles conflicting results and controls gates. Independent work may proceed while blocked. Record only the active phase.
+For consultative builds substitute `--mode consultative` at start. The default is mvp. Resume never changes modes. Older version 1 checkpoints default to MVP, label closed records as legacy and require revalidation of active work. Reopen phase 3 if legacy integration evidence is missing.
+
+### Assign work
+
+Dispatch prints JSON grouped by owner. It issues one ID per step, reusable across sessions until recorded or reopened. Use `dispatch . --step 2` for one eligible step. `brief . --step 2` only previews the instructions. When the host supports delegation, the director sends each full assignment to the named specialist with input context, allowed paths, limits and relevant previous results. Track the host worker identity. Group tasks by role but sequence dependent work. Return step, assignment, owner, result, status, evidence path and any additional fields from [connector discovery](connectors.md). The director checks the actual response source and supplies worker and mode. Use local for director-owned work or disclosed single-agent fallback. The runner validates reported identity fields and guide consistency. It cannot launch agents or authenticate the worker on its own.
+
+### Consultative checkpoints
+
+After steps 39–44, present the design options, recommendation and tradeoffs. After steps 61–65, present the proposed implementation scope, ordering, integrations, costs and release targets. In each case persist the sanitized question with `python3 "$L" ask .` using plain text on stdin and actually ask it in chat. Resume shows the saved question. Wait for a substantive user decision. Never infer acceptance from silence. Record the user's sanitized decision with `python3 "$L" answer .` on stdin. Reconcile changes and dispatch again. Steps 45 and 66 are respectively withheld until the corresponding reply. Reopen affected phases for material changes, which clears their decisions. MVP runs skip both consultations.
 
 ## Save progress after each meaningful result
 
-Keep immutable snapshots such as docs/evidence/v1/01.md alongside evolving product docs. Multiple steps can cite one report if each result is identifiable. Send a JSON array on stdin. Example after writing discovery evidence:
+Keep immutable snapshots such as docs/evidence/v1/01.md alongside evolving product docs. Multiple steps can cite one report if each result is identifiable. Send a JSON array on stdin. Example after writing discovery evidence. Replace example IDs with the issued IDs and use actual worker identities.
 
 ```sh
 python3 "$L" record . <<'JSON'
 [
-  {"step":1,"status":"done","result":"Documented the local briefing journey and limits","file":"docs/evidence/v1/01.md"},
-  {"step":2,"status":"blocked","result":"Two conflicting audiences remain. Resolve before choosing storage."}
+  {"step":1,"owner":"Product Director","assignment":"ID1","mode":"local","worker":"director","status":"done","result":"Documented the local briefing journey and limits","file":"docs/evidence/v1/01.md"},
+  {"step":2,"owner":"Business Analyst","assignment":"ID2","mode":"delegated","worker":"analyst-1","status":"blocked","result":"Two conflicting audiences remain. Resolve before choosing storage."}
 ]
 JSON
 ```
 
-Replace a blocked record with a completed one when resolved. Use status `na` only for a genuinely excluded conditional capability, with a rationale in result and a file documenting the scope. Missing access is a blocker for requested features. The runner checks relative paths, nonempty files and content hashes. If an active report changes, re-record every affected step together after review. For closed phases reopen the earliest affected phase. Never edit state manually to pass a gate.
+Dispatch again to replace a blocked record with a completed one when resolved. Use status `na` only for a genuinely excluded conditional capability, with a rationale in result and a file documenting the scope. Missing access is a blocker for requested features. The runner checks relative paths, nonempty files and content hashes. When saved evidence or guide content changes, reopen the earliest affected phase and revalidate. Never edit state manually to pass a gate.
 
 ## Phase gates
 

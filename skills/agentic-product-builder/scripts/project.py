@@ -32,7 +32,7 @@ def initialize(root):
     (root / "docs/delivery.json").write_text('{"requirements": [], "slices": []}\n')
 
 
-def check(root, ledger):
+def check(root, ledger, quiet=False):
     def file(path):
         require(isinstance(path, str) and not Path(path).is_absolute(), "Expected relative path")
         target = (root / path).resolve()
@@ -67,7 +67,8 @@ def check(root, ledger):
                     f"Missing proof entry for {key}")
             done.add(key)
     require(covered == set(requirements), f"Unmapped requirements {set(requirements) - covered}")
-    print(f"{len(done)}/{len(seen)} slices marked verified. Evidence quality requires review.")
+    if not quiet:
+        print(f"{len(done)}/{len(seen)} slices marked verified. Evidence quality requires review.")
     return 0 if done == seen else 2
 
 

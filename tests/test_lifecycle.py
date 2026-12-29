@@ -1,4 +1,6 @@
 import json
+import shutil
+import runpy
 from pathlib import Path
 import subprocess
 import sys
@@ -11,9 +13,9 @@ ENDS = [7, 13, 21, 28, 38, 45, 54, 60, 66, 73, 81, 86, 91, 95, 100]
 
 class Lifecycle(unittest.TestCase):
     def call(self, action, *args, rows=None, code=0):
-        proc = subprocess.run([sys.executable, str(SCRIPTS / "lifecycle.py"),
+        proc = subprocess.run([sys.executable, str(self.scripts / "lifecycle.py"),
                                action, str(self.root), *args], capture_output=True,
-                              input=json.dumps(rows), text=True)
+                              input=rows if isinstance(rows, str) else json.dumps(rows), text=True)
         self.assertEqual(proc.returncode, code, (action, proc.stdout, proc.stderr))
         return proc.stdout + proc.stderr
 
@@ -24,24 +26,50 @@ class Lifecycle(unittest.TestCase):
         self.state = self.root / ".apb/state.json"
         self.proof = self.root / "proof.md"
         self.proof.write_text("C1 example result")
+        self.scripts = SCRIPTS
         self.call("start")
+        self.assignments = {}
+
+    def dispatch(self, *args):
+        grouped = json.loads(self.call("dispatch", *args))
+        self.assignments = {}
+        for owner, tasks in grouped.items():
+            for task in tasks:
+                self.assertEqual(owner, task["owner"])
+                self.assertTrue(task["role_prompt"] and task["instructions"])
+                self.assertNotIn(task["step"], self.assignments)
+                self.assignments[task["step"]] = task
+        return grouped
 
     def row(self, n):
-        return dict(step=n, status="done", result=f"Observed case {n}", file="proof.md")
+        task = self.assignments.get(n, {})
+        row = dict(step=n, status="done", result=f"Observed case {n}", file="proof.md",
+                   owner=task.get("owner"), assignment=task.get("assignment"),
+                   mode="local", worker="director")
+        if n == 18:
+            row.update(integrations=[], no_integrations="Offline calculator")
+        return row
 
     def test_resume_atomicity_and_recovery(self):
         self.call("start", code=1)
+        self.call("record", rows=[self.row(1)], code=1)
+        self.dispatch()
         initial = self.state.read_bytes()
+        self.call("record", rows=[dict(self.row(1), owner="Developer")], code=1)
+        self.call("record", rows=[dict(self.row(2), assignment=self.row(1)["assignment"])], code=1)
         self.call("record", rows=[self.row(1), self.row(8)], code=1)
         self.call("record", rows=[dict(self.row(1), status="na")], code=1)
         self.call("record", rows=[dict(self.row(1), file="../outside")], code=1)
         self.assertEqual(initial, self.state.read_bytes())
-        self.call("record", rows=[self.row(1), dict(step=2, status="blocked", result="unknown")])
+        self.call("record", rows=[self.row(1), dict(self.row(2), status="blocked", result="unknown")])
         self.assertIn("BLOCKED", self.call("resume"))
         self.call("gate", code=1)
         self.call("check", code=2)
         self.proof.write_text("updated")
         self.call("resume", code=1)
+        self.call("record", rows=[self.row(1)], code=1)
+        self.call("reopen", "--phase", "1", "--reason", "stale proof")
+        self.dispatch()
         self.call("record", rows=[self.row(1)])
         self.assertIn("6 outstanding", self.call("resume"))
 
@@ -49,7 +77,31 @@ class Lifecycle(unittest.TestCase):
         begin = 1
         for phase, end in enumerate(ENDS, 1):
             self.call("brief", "--step", str(begin))
-            self.call("record", rows=[self.row(i) for i in range(begin, end + 1)])
+            self.dispatch()
+            self.assertEqual(set(self.assignments), set(range(begin, end+1)))
+            if phase == 10:
+                self.assertIn("connector_policy", self.assignments[71])
+            page = next((SCRIPTS.parents[2] / "docs/lifecycle").glob(f"{phase:02}-*.md")).read_text()
+            for n, task in self.assignments.items():
+                section = page.split(f"## Step {n} · ")[1].split("## Step ")[0]
+                self.assertIn("**Owner** — " + task["owner"], section)
+                self.assertEqual(task["instructions"], section.split("**Owner** — ")[1]
+                                 .split("\n", 1)[1].split("**Evidence for review**")[0].strip())
+                self.assertEqual(task["product_mode"], "mvp")
+            rows = [self.row(i) for i in range(begin, end + 1)]
+            if phase == 3:
+                rows[18-begin]["integrations"] = [dict(
+                    operation="read events", scope="read", evidence="fixture", choice="local",
+                    hosts={h: dict(status="unknown", detail="offline")
+                           for h in ["Codex", "Cursor", "Claude", "Databricks"]})]
+                rows[18-begin].pop("no_integrations")
+            if phase in (5, 10):
+                n = 34 if phase == 5 else 71
+                self.assertEqual(self.assignments[n]["integrations"][0]["choice"], "local")
+                rows[n-begin]["uses"] = {"read events": "custom"}
+                self.call("record", rows=rows, code=1)
+                rows[n-begin]["uses"] = {"read events": "local"}
+            self.call("record", rows=rows)
             begin = end + 1
             args = []
             if phase in (6, 10, 12, 13):
@@ -92,3 +144,84 @@ class Lifecycle(unittest.TestCase):
         state = json.loads(self.state.read_text())
         self.assertEqual(len(state["records"]), 13)
         self.assertEqual(len(state["history"][0]["records"]), 87)
+
+    def test_offline_and_drift(self):
+        sync = runpy.run_path(str(SCRIPTS.parents[2] / "scripts/sync_guides.py"))
+        self.assertEqual(sync["bundle"](), sync["OUTPUT"].read_text())
+        copy = self.root / "standalone"
+        shutil.copytree(SCRIPTS.parent, copy)
+        self.scripts = copy / "scripts"
+        first = self.dispatch()
+        self.assertEqual(first, self.dispatch())
+        old = self.row(1)
+        guide = copy / "references/step-guide.md"
+        content = guide.read_text()
+        guide.write_text(content.replace("Write the request", "Explain the request"))
+        self.call("record", rows=[old], code=1)
+        self.assertNotEqual(first, self.dispatch())
+        guide.write_text(content.replace("**Owner** — Product Director", "**Owner** — Developer", 1))
+        self.call("dispatch", code=1)
+        guide.unlink()
+        self.call("dispatch", code=1)
+
+    def test_consultation_and_connector_selection(self):
+        self.root = self.root / "consult"
+        self.root.mkdir()
+        (self.root / "proof.md").write_text("test results")
+        self.call("start", "--mode", "consultative")
+        start = 1
+        for p, end in enumerate(ENDS[:9], 1):
+            self.dispatch()
+            rows = [self.row(n) for n in range(start, end+1) if n in self.assignments]
+            if p == 3:
+                entry = dict(operation="read events", scope="read", evidence="synthetic probe",
+                             choice="custom", hosts={h: dict(status="unknown", detail="no access")
+                             for h in ["Codex", "Cursor", "Claude", "Databricks"]})
+                rows[4] = dict(rows[4], integrations=[entry])
+                self.call("record", rows=rows, code=1)
+                entry["choice"] = "Claude"
+                self.call("record", rows=rows, code=1)
+                entry["hosts"]["Claude"] = dict(status="verified", detail="test fixture")
+            if p == 5:
+                self.call("record", rows=rows, code=1)
+                rows[5]["uses"] = {"read events": "Claude"}
+            self.call("record", rows=rows)
+            if p in (6, 9):
+                self.assertNotIn(end, self.assignments)
+                self.call("dispatch", "--step", str(end), code=1)
+                self.call("answer", rows="yes", code=1)
+                self.call("ask", rows="Choose plan A or B?")
+                self.assertIn("Choose plan", self.call("resume"))
+                self.call("gate", code=1)
+                self.call("answer", rows="  ", code=1)
+                self.call("answer", rows="Plan A")
+                self.dispatch()
+                self.assertEqual(self.assignments[end]["decisions"][str(p)], "Plan A")
+                self.call("record", rows=[self.row(end)])
+            if p == 9:
+                self.call("reopen", "--phase", "6", "--reason", "changed requirements")
+                self.assertIn("awaits user input", self.call("resume"))
+                break
+            args = []
+            if p == 6:
+                (self.root / "review.json").write_text(json.dumps(dict(
+                    phase=6, mode="self", verdict="pass", blockers=[], challenge="scale",
+                    finding="local", resolution="bounded", residual_risk="capacity",
+                    alternatives=["A", "B"], choice="A")))
+                args = ["--review", "review.json"]
+            self.call("gate", *args)
+            start = end+1
+
+    def test_legacy_and_replay(self):
+        self.state.write_text(json.dumps(dict(version=1, phase=1, records={
+            "1": dict(status="done", result="legacy discovery")}, gates={}, history=[])))
+        self.assertIn("Revalidate legacy work", self.call("resume"))
+        self.dispatch()
+        result = dict(self.row(1), mode="delegated", worker="agent1")
+        self.call("record", rows=[result])
+        self.call("record", rows=[result], code=1)
+        self.call("dispatch", "--step", "1", code=1)
+        self.call("reopen", "--phase", "1", "--reason", "new scope")
+        self.dispatch()
+        self.call("record", rows=[result], code=1)
+        self.call("resume", "--mode", "consultative", code=1)

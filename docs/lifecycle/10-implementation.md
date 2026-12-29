@@ -42,6 +42,8 @@ Connect the coordinator to scoped tools, validate proposals before effects and p
 
 Connect each adapter to the domain contract and drive the primary journey from its real entry point. Label every external boundary as live, simulated or unavailable. For a MemoryCurator draft, checking JSON proves serialization. A separate import test is needed to establish that the receiving application accepts it.
 
+Exercise only the selected existing connectors with authorized data and minimal scopes. If access has changed, revisit discovery. When using local fixtures, explicitly report that the live operation remains unverified. Do not build a replacement connector.
+
 **Evidence for review** — Run the primary journey and distinguish live dependencies from substitutes.
 
 ## Step 72 · Review code and drive refactoring
