@@ -1,5 +1,6 @@
 """Check reported MCP discovery and reuse decisions. Never connect to a service."""
 from project import require
+from selection import economical
 
 HOSTS = {"Codex", "Cursor", "Claude", "Databricks"}
 POLICY = ("Before any integration, discover existing MCP tools or managed connectors for the "
@@ -29,6 +30,10 @@ def check_inventory(row):
                     and isinstance(finding["detail"], str) and finding["detail"].strip(),
                     "Record connector findings or an access limitation")
         choice = entry["choice"]
+        eligible = {host: finding["cost"] for host, finding in hosts.items()
+                    if finding["status"] == "verified"}
+        if eligible:
+            economical(eligible, choice, entry.get("uncertainty"))
         require(choice == "local" or (choice in HOSTS and hosts[choice]["status"] == "verified"),
                 "Select a verified existing connector or a local fallback")
     return dict(integrations=entries)

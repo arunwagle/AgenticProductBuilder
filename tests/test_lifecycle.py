@@ -48,6 +48,10 @@ class Lifecycle(unittest.TestCase):
                    mode="local", worker="director")
         if n == 18:
             row.update(integrations=[], no_integrations="Offline calculator")
+        if n == 37:
+            row.update(models=[dict(task="label notes", choice="light", evidence="fixture",
+                                    options=dict(light=dict(fits=True, cost=1, reason="passes"),
+                                                 large=dict(fits=True, cost=4, reason="passes")))])
         return row
 
     def test_resume_atomicity_and_recovery(self):
@@ -81,6 +85,7 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(set(self.assignments), set(range(begin, end+1)))
             if phase == 10:
                 self.assertIn("connector_policy", self.assignments[71])
+                self.assertEqual(self.assignments[70]["model_routes"][0]["provider"], "OpenAI API")
             page = next((SCRIPTS.parents[2] / "docs/lifecycle").glob(f"{phase:02}-*.md")).read_text()
             for n, task in self.assignments.items():
                 section = page.split(f"## Step {n} · ")[1].split("## Step ")[0]
@@ -95,6 +100,18 @@ class Lifecycle(unittest.TestCase):
                     hosts={h: dict(status="unknown", detail="offline")
                            for h in ["Codex", "Cursor", "Claude", "Databricks"]})]
                 rows[18-begin].pop("no_integrations")
+            if phase == 5:
+                rows[34-begin]["uses"] = {"read events": "local"}
+                route = rows[37-begin]["models"][0]
+                route["choice"] = "large"
+                self.assertIn("lowest cost", self.call("record", rows=rows, code=1))
+                route["choice"] = "light"
+                route["provider"] = "other"
+                self.assertIn("constraint", self.call("record", rows=rows, code=1))
+                del route["provider"]
+                route["options"]["large"]["cost"] = None
+                self.assertIn("unknown prices", self.call("record", rows=rows, code=1))
+                route["options"]["large"]["cost"] = 4
             if phase in (5, 10):
                 n = 34 if phase == 5 else 71
                 self.assertEqual(self.assignments[n]["integrations"][0]["choice"], "local")
@@ -181,8 +198,14 @@ class Lifecycle(unittest.TestCase):
                 self.call("record", rows=rows, code=1)
                 entry["choice"] = "Claude"
                 self.call("record", rows=rows, code=1)
-                entry["hosts"]["Claude"] = dict(status="verified", detail="test fixture")
+                entry["hosts"]["Claude"] = dict(status="verified", cost=3, detail="test fixture")
+                entry["hosts"]["Cursor"] = dict(status="verified", cost=1, detail="fixture")
+                self.assertIn("lowest cost", self.call("record", rows=rows, code=1))
+                entry["hosts"]["Claude"]["cost"] = 0
             if p == 5:
+                rows[8]["models"][0].update(choice="large", advanced=True)
+                rows[8]["models"][0]["options"]["light"].update(fits=False, reason="fails recall")
+                rows[8]["models"][0]["justification"] = "Only large passes recall"
                 self.call("record", rows=rows, code=1)
                 rows[5]["uses"] = {"read events": "Claude"}
             self.call("record", rows=rows)
@@ -225,3 +248,30 @@ class Lifecycle(unittest.TestCase):
         self.dispatch()
         self.call("record", rows=[result], code=1)
         self.call("resume", "--mode", "consultative", code=1)
+
+    def test_questions_anywhere(self):
+        self.call("ask", "--step", "1", rows="Audience?", code=1)
+        self.root = self.root / "questions"
+        self.root.mkdir()
+        (self.root / "proof.md").write_text("case")
+        self.call("start", "--mode", "consultative")
+        self.dispatch()
+        old = self.row(2)
+        self.call("ask", "--step", "2", rows="Audience?")
+        self.assertIn("Audience?", self.call("resume"))
+        self.call("record", rows=[old], code=1)
+        self.call("record", rows=[self.row(1)])
+        self.dispatch()
+        self.assertNotIn(2, self.assignments)
+        self.call("answer", rows="Only me")
+        self.call("record", rows=[old], code=1)
+        self.dispatch()
+        self.assertEqual(self.assignments[2]["clarifications"][0]["answer"], "Only me")
+        self.call("ask", rows="Retention?")
+        self.assertEqual(self.dispatch(), {})
+        self.call("answer", rows="One day")
+        self.dispatch()
+        self.assertEqual(len(self.assignments[3]["clarifications"]), 2)
+        self.call("reopen", "--phase", "1", "--reason", "scope")
+        self.dispatch()
+        self.assertEqual(self.assignments[3]["clarifications"], [])

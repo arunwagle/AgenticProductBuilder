@@ -6,6 +6,7 @@ import uuid
 
 from project import require
 from integrations import POLICY
+from selection import POLICY as SELECTION
 
 
 def load_briefs(ref, roles, phases, steps):
@@ -51,12 +52,15 @@ def dispatch(state, briefs, pending, step):
             state["assignments"][n] = issued
         groups.setdefault(brief["owner"], []).append(dict(
             brief, assignment=issued["assignment"], product_mode=state["product_mode"],
+            selection_policy=SELECTION,
+            model_routes=state["records"].get("37", {}).get("models", []),
             mode_instructions=("Make reversible assumptions. Do not request user input. "
                                "Use a safe local fallback for unavailable external dependencies."
                                if state["product_mode"] == "mvp" else
-                               "Return unresolved tradeoffs to the director for user consultation. "
+                               "Ask through the director whenever user input is needed at any step. "
                                "Honor recorded decisions and do not invent answers."),
             integrations=state["records"].get("18", {}).get("integrations", []),
+            clarifications=[item for item in state.get("clarifications", []) if "answer" in item],
             decisions={k: v["answer"] for k, v in state["consultations"].items() if "answer" in v}))
     return groups
 

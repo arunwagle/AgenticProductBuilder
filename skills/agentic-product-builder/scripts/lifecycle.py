@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 from project import check, require
+from selection import model_routes
 from integrations import check_inventory, check_usage
 from assignments import dispatch, fingerprint, load_briefs, result_identity, upgrade
 
@@ -158,6 +159,8 @@ def record(root, state, steps, briefs, rows):
         item.update(result_identity(state, n, row, briefs[n]))
         if status != "blocked":
             item.update(document(root, row))
+            if n == "37":
+                item["models"] = model_routes(row, state["product_mode"])
             if n == "18":
                 item.update(check_inventory(row))
             if n in ("34", "71"):
@@ -176,10 +179,32 @@ def waiting(state):
     return None
 
 
-def consult(state, action, pending):
+def open_question(state):
+    return next((q for q in state["clarifications"] if "answer" not in q), None)
+
+
+def consult(state, action, pending, step):
+    require(state["product_mode"] == "consultative" and state["phase"] <= 15,
+            "Questions require an active consultative project")
     last = waiting(state)
-    require(last and pending == [last], "Complete the proposal steps before consultation")
+    question = open_question(state)
     key = str(state["phase"])
+    checkpoint = state["consultations"].get(key, {})
+    if question:
+        require(action == "answer" and (step is None or str(step) == question["step"]),
+                "Answer the pending clarification first")
+        question["answer"] = note(sys.stdin.read())
+        # A decision changes the context of all unfinished work.
+        state["assignments"].clear()
+        return
+    if action == "ask" and (step is not None or not last or pending != [last]):
+        require(not checkpoint or checkpoint.get("answer"), "Answer the checkpoint first")
+        target = str(step) if step is not None else None
+        require(target is None or target in pending, "Choose an unfinished step")
+        state["clarifications"].append(dict(phase=state["phase"], step=target,
+                                            question=note(sys.stdin.read())))
+        return
+    require(last and pending == [last], "Complete the proposal steps before consultation")
     thread = state["consultations"].setdefault(key, {})
     if action == "ask":
         require(not thread, "Question already saved. Resume to retrieve it")
@@ -224,11 +249,13 @@ def gate(root, state, args):
 def reopen(state, steps, phase, reason):
     require(1 <= phase <= min(state["phase"], 15), "Invalid restart phase")
     state["history"].append(dict(phase=phase, reason=note(reason),
+                                 clarifications=[q for q in state["clarifications"] if q["phase"] >= phase],
                                  consultations={k: v for k, v in state["consultations"].items()
                                                 if int(k) >= phase},
                                  records={n: v for n, v in state["records"].items()
                                           if steps[n][0] >= phase},
                                  gates={n: v for n, v in state["gates"].items() if int(n) >= phase}))
+    state["clarifications"] = [q for q in state["clarifications"] if q["phase"] < phase]
     state["consultations"] = {k: v for k, v in state["consultations"].items() if int(k) < phase}
     state["assignments"] = {}
     state["phase"] = phase
@@ -244,16 +271,21 @@ def execute(args, path):
     if action == "start":
         require(not path.exists(), "Checkpoint exists. Use resume")
         state = dict(version=2, assignments={}, product_mode=args.mode or "mvp",
-                     consultations={}, phase=1, records={}, gates={}, history=[])
+                     clarifications=[], consultations={}, phase=1, records={}, gates={}, history=[])
         save(path, state)
     else:
         state = json.loads(path.read_text())
         upgrade(state, steps)
+        state.setdefault("clarifications", [])
     require(state["product_mode"] in MODES, "Invalid product mode")
     if action == "reopen":
         reopen(state, steps, args.phase, args.reason)
+    question = open_question(state)
     if action == "record":
         rows = json.load(sys.stdin)
+        if question:
+            require(question["step"] and all(str(row["step"]) != question["step"] for row in rows),
+                    "Resolve the clarification before recording dependent work")
         if waiting(state):
             require(all(str(row["step"]) != waiting(state) for row in rows),
                     "Await the user reply before finalizing")
@@ -263,17 +295,20 @@ def execute(args, path):
     pending = [n for n, spec in steps.items() if spec[0] == p and
                state["records"].get(n, {}).get("status") not in ("done", "na")]
     if action in ("ask", "answer"):
-        consult(state, action, pending)
+        consult(state, action, pending, args.step)
+        question = open_question(state)
         save(path, state)
     if action == "dispatch":
         hold = waiting(state)
         require(not hold or str(args.step) != hold, "Await the user reply before finalizing")
-        groups = dispatch(state, briefs, [n for n in pending if n != hold], args.step)
+        ready = [n for n in pending if n != hold and
+                 (not question or (question["step"] and question["step"] != n))]
+        groups = dispatch(state, briefs, ready, args.step)
         save(path, state)
         print(json.dumps(groups, indent=2, ensure_ascii=False))
         return 0
     if action == "gate":
-        require(not waiting(state) and p <= 15 and not pending, f"No open gate or unfinished steps {pending}")
+        require(not question and not waiting(state) and p <= 15 and not pending, f"No open gate or unfinished steps {pending}")
         gate(root, state, args)
         validate(root, state, steps, briefs)
     if action in ("reopen", "gate", "record"):
@@ -287,6 +322,8 @@ def execute(args, path):
         print(f"Passed phase {p}")
         return 0
     print("Product mode:", state["product_mode"])
+    if question:
+        print("Awaiting clarification for", question["step"] or "phase", question["question"])
     if waiting(state):
         question = state["consultations"].get(str(p), {}).get("question")
         print(f"Step {waiting(state)} awaits user input.", question or "Prepare the proposal first.")
@@ -300,7 +337,7 @@ def execute(args, path):
     for n in pending:
         entry = state["records"].get(n)
         print(n, *steps[n][1:], *(["BLOCKED", entry["result"]] if entry else []), sep=" | ")
-    if not pending:
+    if not pending and not open_question(state):
         print("Ready for gate", "--review" if p in REVIEW else "", "--run" if p in RUN else "")
     return 2 if action == "check" else 0
 

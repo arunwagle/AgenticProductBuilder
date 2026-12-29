@@ -34,7 +34,9 @@ The helper uses Python 3.9+ and Git with support for `git init -b`. GitHub deliv
 | Mode | Example prompt | When Codex asks |
 | --- | --- | --- |
 | MVP (default) | Use $agentic-product-builder in MVP mode to build a private morning briefing assistant. | No product questions. Codex records assumptions and completes the authorized local journey. |
-| Consultative | Use $agentic-product-builder in consultative mode to build the same assistant. | Before finalizing the architecture and again before implementation begins. |
+| Consultative | Use $agentic-product-builder in consultative mode to build the same assistant. | Whenever input is needed, including design and implementation checkpoints. |
+
+MVP uses existing defaults and the OpenAI API for product LLM tasks unless constraints require otherwise. The skill compares [per-task model and connector costs](skills/agentic-product-builder/references/selection.md) after checking quality, permissions and reliability. A simple task can use deterministic code or a lighter model. More capable models require evidence that the task needs them.
 
 Both modes use the same quality gates. The runner groups detailed offline assignments by specialist and checks returned IDs and owners. Codex delegates where available. [Existing MCP connectors](skills/agentic-product-builder/references/connectors.md) in Codex, Cursor, Claude and Databricks are evaluated before integrating. Missing access is reported. The skill does not build custom connectors.
 
