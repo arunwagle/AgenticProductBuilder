@@ -7,6 +7,10 @@ description: Turn a use case into a working product through autonomous discovery
 
 Own the outcome through a demonstrated user journey. A short use case is sufficient. Respect explicit planning-only or local-only scope. Run the development process agentically even when the best product runtime is straightforward code.
 
+## Keep the user experience conversational
+
+Handle setup, installation, updates, testing and recovery on the user's behalf. Use plain-language prompts in user-facing instructions and generated README quick starts. Show what the user can ask for and how to recognize success. Keep terminal commands, paths and environment configuration in internal execution records or developer references unless the user requests technical instructions. If access requires a user action, explain the specific decision or sign-in needed in ordinary language.
+
 ## Select the product mode
 
 Use the requested mode. Default new builds to **MVP**. Resume the saved mode. Both modes retain evidence, quality gates, least privilege and the user's scope.

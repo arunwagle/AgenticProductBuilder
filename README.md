@@ -6,35 +6,38 @@ Give Codex a use case. The skill chooses an approach, challenges it, builds the 
 
 **15 phases · 100 steps · 15 specialist roles.** [Read the detailed 100-step guide](docs/lifecycle/README.md), [browse the step catalog](skills/agentic-product-builder/references/lifecycle.md) or [read the specialist assignments](skills/agentic-product-builder/references/specialists.md).
 
+## Start with one prompt
+
+Open Codex in the folder where you keep your projects. Paste this message and replace the example with your idea.
+
+> Use Agentic Product Builder from https://github.com/arunwagle/AgenticProductBuilder to build a private morning briefing assistant. Create it in a new project folder. Use sample notes, keep everything local and show me a working demo.
+
+Codex can use the skill directly from the repository. If you already [downloaded the project](https://github.com/arunwagle/AgenticProductBuilder/archive/refs/heads/main.zip), open the extracted folder in Codex and say “Use Agentic Product Builder from this folder” followed by your idea.
+
+### Install once for future projects
+
+> Install the Agentic Product Builder skill from https://github.com/arunwagle/AgenticProductBuilder for my future Codex projects. Check for an existing installation first, preserve any local changes and verify the installation.
+
+Start a new Codex session and describe what you want to build.
+
+> Use Agentic Product Builder to turn my notes into a daily briefing and prepare private album requests for MemoryCurator. Decide the details and show me a working demo.
+
+### Update an existing installation
+
+> Update my installed Agentic Product Builder skill from https://github.com/arunwagle/AgenticProductBuilder. Preserve my local changes and project checkpoints, then verify the update.
+
 ## Complete lifecycle at a glance
 
 ![The 15 phases run from discovery through operations and improvement. Architecture critique can send a design back for revision, product review can trigger another build, and the next iteration returns to requirements.](docs/lifecycle.svg)
 
 [Open the full diagram](docs/lifecycle.svg) · [Editable draw.io source](docs/lifecycle.drawio)
 
-## Start in Codex
-
-Download and extract this repository. Open the folder in Codex and ask it to **read skills/agentic-product-builder/SKILL.md and use it to build your product in a new sibling directory**. Include the use case in the same message.
-
-For repeated use, run these commands from the extracted folder on macOS or Linux. They install a copy for your user and stop if the name already exists.
-
-```sh
-dest="${CODEX_HOME:-$HOME/.codex}/skills/agentic-product-builder"
-mkdir -p "$(dirname "$dest")" && mkdir "$dest" && cp -R skills/agentic-product-builder/. "$dest/"
-```
-
-Start a new Codex session in your projects directory and try this prompt.
-
-> Use $agentic-product-builder to build a personal assistant that turns my notes into a daily briefing and prepares private album requests for MemoryCurator. Start with local files and synthetic examples. Keep everything local. Decide the rest and show me a working demo.
-
-The helper uses Python 3.9+ and Git with support for `git init -b`. GitHub delivery uses authenticated GitHub CLI access or an equivalent integration. Codex performs the reasoning and implementation. Running the Python helper alone creates an empty project structure.
-
 ## Choose a mode
 
 | Mode | Example prompt | When Codex asks |
 | --- | --- | --- |
-| MVP (default) | Use $agentic-product-builder in MVP mode to build a private morning briefing assistant. | No product questions. Codex records assumptions and completes the authorized local journey. |
-| Consultative | Use $agentic-product-builder in consultative mode to build the same assistant. | Whenever input is needed, including design and implementation checkpoints. |
+| MVP (default) | Use Agentic Product Builder in MVP mode to build a private morning briefing assistant. | No product questions. Codex records assumptions and completes the authorized local journey. |
+| Consultative | Use Agentic Product Builder in consultative mode to build a private morning briefing assistant. | Whenever input is needed, including design and implementation checkpoints. |
 
 MVP uses existing defaults and the OpenAI API for product LLM tasks unless constraints require otherwise. The skill compares [per-task model and connector costs](skills/agentic-product-builder/references/selection.md) after checking quality, permissions and reliability. A simple task can use deterministic code or a lighter model. More capable models require evidence that the task needs them.
 
@@ -55,7 +58,9 @@ Codex coordinates specialists, reviews their evidence and calls the [checkpoint 
 
 Every phase requires recorded results and evidence. Four gates require structured critique and three run product-specific checks. The runner checks hashes and exit codes. The coordinator remains responsible for reviewing the substance of evidence and rechecking changed code. No background service runs after a session ends.
 
-Keep `.apb/state.json` with the product and its evidence. In a fresh session open the product and say **“Use $agentic-product-builder to resume this product from its saved checkpoint.”** Existing products with only docs/delivery.json can start the lifecycle and validate their prior work without recreating the repository.
+Open the product folder in a new Codex session and ask to continue.
+
+> Use Agentic Product Builder to resume this project. Check what already works, pick up at the last saved checkpoint and finish the remaining work.
 
 ## What happens after the prompt
 
@@ -63,7 +68,7 @@ Keep `.apb/state.json` with the product and its evidence. In a fresh session ope
 2. **Setup** creates a dedicated repository and linked documents. To include GitHub, add “Create and push a private GitHub repository under my account named DailyBrief.” Specify public visibility if desired.
 3. **Design** compares competing approaches and tests the riskiest assumption. The critic records failure examples, tradeoffs and what would change the choice.
 4. **Implementation** turns the plan into small changes with tests, documentation and recovery instructions. Each requirement maps to one or more changes.
-5. **Verification** exercises the user journey and records evidence and gaps. To resume, open the product repository and ask “Use $agentic-product-builder to resume from .apb/state.json and finish the remaining scope.”
+5. **Verification** exercises the user journey and records evidence and gaps.
 
 The [five decisions](skills/agentic-product-builder/references/design.md) draw on MemoryCurator V2. Each product chooses its own runtime and storage. The development agent can build a simple deterministic tool, a coordinating agent with specialists, or a combination.
 
@@ -82,6 +87,6 @@ Test that a note requesting publication produces zero outbound calls. Keep perso
 
 Future web, mobile and TV skills can consume a shared contract, fixtures and acceptance cases. Each client needs its own evidence. No client-specific skills ship here yet.
 
-Run `python3 -m unittest discover -s tests -v` from this checkout to test the helper. Its [ledger check](skills/agentic-product-builder/references/repository.md) verifies record structure and file references. Review actual test outcomes before shipping.
+To check a change, open this repository in Codex and ask it to verify the skill.
 
-After editing the detailed phase guides, run `python3 scripts/sync_guides.py` and commit the updated offline guide. The tests compare all 100 assignments with the published descriptions and owners.
+> Refresh the offline guide from the published phase descriptions. Run the full test suite, check all 100 specialist assignments and tell me about any failures.
