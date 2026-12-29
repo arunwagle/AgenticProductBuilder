@@ -34,14 +34,26 @@ Start a new Codex session and describe what you want to build.
 
 ## Choose a mode
 
+The only opening question is **“MVP or consultative?”** Include your choice in the first message to start immediately. Codex remembers it for the project.
+
 | Mode | Example prompt | When Codex asks |
 | --- | --- | --- |
-| MVP (default) | Use Agentic Product Builder in MVP mode to build a private morning briefing assistant. | No product questions. Codex records assumptions and completes the authorized local journey. |
+| MVP | Use Agentic Product Builder in MVP mode to build a private morning briefing assistant. | No further product questions. Codex implements, tests, packages and demonstrates the MVP within your permissions. |
 | Consultative | Use Agentic Product Builder in consultative mode to build a private morning briefing assistant. | Whenever input is needed, including design and implementation checkpoints. |
 
 MVP uses existing defaults and the OpenAI API for product LLM tasks unless constraints require otherwise. The skill compares [per-task model and connector costs](skills/agentic-product-builder/references/selection.md) after checking quality, permissions and reliability. A simple task can use deterministic code or a lighter model. More capable models require evidence that the task needs them.
 
 Both modes use the same quality gates. The runner groups detailed offline assignments by specialist and checks returned IDs and owners. Codex delegates where available. [Existing MCP connectors](skills/agentic-product-builder/references/connectors.md) in Codex, Cursor, Claude and Databricks are evaluated before integrating. Missing access is reported. The skill does not build custom connectors.
+
+## Answer from your phone
+
+Use [Codex on mobile](https://learn.chatgpt.com/docs/mobile) to continue the same chat in the ChatGPT mobile app. Connect your computer once and enable notifications on your phone. Keep the computer awake and online with the desktop app running for local projects. Availability depends on your device and workspace.
+
+> Build my briefing assistant in consultative mode. Keep working while I’m away. When you need a decision, recommend an option in this chat and continue anything independent.
+
+If you already have an authorized private Slack or WhatsApp integration, you can also request a brief alert there. The question stays in the original chat. Answer there to resume the affected work. The skill never treats silence as approval.
+
+For unattended work, Codex can use [scheduled tasks](https://learn.chatgpt.com/docs/automations?surface=app) when available and authorized. A saved checkpoint alone does not keep the agent running. The agent stops checking when the work is complete or only a user decision remains.
 
 ## How work survives a session
 
@@ -56,7 +68,7 @@ Codex coordinates specialists, reviews their evidence and calls the [checkpoint 
 | Packaging and delivery | 87–91 | Package review, installation smoke test and actual release status |
 | Operations and evolution | 92–100 | Operational evidence, feedback, next iteration and retirement decisions |
 
-Every phase requires recorded results and evidence. Four gates require structured critique and three run product-specific checks. The runner checks hashes and exit codes. The coordinator remains responsible for reviewing the substance of evidence and rechecking changed code. No background service runs after a session ends.
+Every phase requires recorded results and evidence. Four gates require structured critique and three run product-specific checks. The runner checks hashes and exit codes. The coordinator remains responsible for reviewing the substance of evidence and rechecking changed code.
 
 Open the product folder in a new Codex session and ask to continue.
 

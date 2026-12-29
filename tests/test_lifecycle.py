@@ -27,7 +27,7 @@ class Lifecycle(unittest.TestCase):
         self.proof = self.root / "proof.md"
         self.proof.write_text("C1 example result")
         self.scripts = SCRIPTS
-        self.call("start")
+        self.call("start", "--mode", "mvp")
         self.assignments = {}
 
     def dispatch(self, *args):
@@ -55,7 +55,7 @@ class Lifecycle(unittest.TestCase):
         return row
 
     def test_resume_atomicity_and_recovery(self):
-        self.call("start", code=1)
+        self.call("start", "--mode", "mvp", code=1)
         self.call("record", rows=[self.row(1)], code=1)
         self.dispatch()
         initial = self.state.read_bytes()
@@ -151,6 +151,9 @@ class Lifecycle(unittest.TestCase):
                 args += ["--run", sys.executable, "test.py"]
             self.call("gate", *args)
         self.call("check")
+        report = json.loads(self.call("pulse"))
+        self.assertTrue(report["package_verified"])
+        self.assertEqual(report["next"], "complete")
         state = json.loads(self.state.read_text())
         self.assertEqual(len(state["records"]), 100)
         self.assertEqual(len(state["gates"]), 15)
@@ -215,6 +218,7 @@ class Lifecycle(unittest.TestCase):
                 self.call("answer", rows="yes", code=1)
                 self.call("ask", rows="Choose plan A or B?")
                 self.assertIn("Choose plan", self.call("resume"))
+                self.assertEqual(json.loads(self.call("pulse"))["next"], "await_reply")
                 self.call("gate", code=1)
                 self.call("answer", rows="  ", code=1)
                 self.call("answer", rows="Plan A")
@@ -275,3 +279,31 @@ class Lifecycle(unittest.TestCase):
         self.call("reopen", "--phase", "1", "--reason", "scope")
         self.dispatch()
         self.assertEqual(self.assignments[3]["clarifications"], [])
+
+    def test_mode_required_and_private_alerts(self):
+        self.root = self.root / "away"
+        self.root.mkdir()
+        self.assertIn("MVP or consultative?", self.call("start", code=1))
+        self.assertFalse((self.root / ".apb").exists())
+        self.call("start", "--mode", "consultative")
+        self.call("ask", "--step", "2", rows="confidential details")
+        report = json.loads(self.call("pulse"))
+        self.assertEqual(report["next"], "continue")
+        self.assertNotIn("2", report["ready"])
+        self.assertNotIn("confidential", str(report))
+        token = report["decision"]
+        args = ["--decision", token]
+        notice = self.call("reserve", *args, "--channel", "slack")
+        self.assertNotIn("confidential", notice)
+        self.call("reserve", *args, "--channel", "whatsapp", code=1)
+        self.assertEqual(json.loads(self.call("pulse"))["alert"], "reserved")
+        self.call("resolve", *args, "--outcome", "sent")
+        self.call("answer", rows="stale", code=1)
+        self.call("answer", *args, rows="yes")
+        self.call("ask", rows="Second question")
+        self.call("answer", *args, rows="stale", code=1)
+        report = json.loads(self.call("pulse"))
+        self.assertEqual(report["next"], "await_reply")
+        self.call("reserve", "--decision", report["decision"], "--channel", "whatsapp")
+        self.call("resolve", "--decision", report["decision"], "--outcome", "unknown")
+        self.call("reserve", "--decision", report["decision"], "--channel", "whatsapp", code=1)

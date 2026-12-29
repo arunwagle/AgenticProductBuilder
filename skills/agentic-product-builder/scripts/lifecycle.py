@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import uuid
 
 from project import check, require
 from selection import model_routes
@@ -183,6 +184,58 @@ def open_question(state):
     return next((q for q in state["clarifications"] if "answer" not in q), None)
 
 
+def current_decision(state):
+    question = open_question(state)
+    if question:
+        return question
+    checkpoint = state["consultations"].get(str(state["phase"]), {})
+    if checkpoint.get("question") and not checkpoint.get("answer"):
+        return checkpoint
+    return None
+
+
+def pulse(state, pending):
+    """Return minimal scheduler context without exposing user text or product data."""
+    phase = state["phase"]
+    decision = current_decision(state)
+    ready = [n for n in pending if n != waiting(state)
+             and (not decision or (decision.get("step") and decision["step"] != n))
+             and state["records"].get(n, {}).get("status") != "blocked"]
+    if phase == 16:
+        action = "complete"
+    elif ready:
+        action = "continue"
+    elif decision:
+        action = "await_reply"
+    elif pending and pending == [waiting(state)]:
+        action = "ask"
+    elif pending:
+        action = "blocked"
+    else:
+        action = "gate"
+    report = dict(phase=phase, mode=state["product_mode"], next=action, ready=ready,
+                  package_verified=phase > 13)
+    if decision:
+        report.update(decision=decision["id"], alert=decision.get("alert", {}).get("status", "pending"))
+    return report
+
+
+def alert(state, args):
+    decision = current_decision(state)
+    require(decision and args.decision == decision["id"], "No matching open decision")
+    if args.action == "reserve":
+        require(args.channel and "alert" not in decision, "Specify a channel or reconcile the prior alert")
+        decision["alert"] = dict(channel=args.channel, status="reserved")
+        return {"decision": args.decision, "channel": args.channel,
+                "message": f"Agentic Product Builder needs your input. Open the original Codex chat "
+                           f"to review decision {args.decision}."}
+    notification = decision.get("alert", {})
+    require(notification.get("status") == "reserved" and args.outcome,
+            "Resolve a reserved alert with an explicit outcome")
+    notification["status"] = args.outcome
+    return notification
+
+
 def consult(state, action, pending, step):
     require(state["product_mode"] == "consultative" and state["phase"] <= 15,
             "Questions require an active consultative project")
@@ -270,7 +323,7 @@ def execute(args, path):
     require(not args.mode or action == "start", "Mode is saved at start. Resume uses the saved mode")
     if action == "start":
         require(not path.exists(), "Checkpoint exists. Use resume")
-        state = dict(version=2, assignments={}, product_mode=args.mode or "mvp",
+        state = dict(version=2, assignments={}, product_mode=args.mode,
                      clarifications=[], consultations={}, phase=1, records={}, gates={}, history=[])
         save(path, state)
     else:
@@ -294,8 +347,24 @@ def execute(args, path):
     p = state["phase"]
     pending = [n for n, spec in steps.items() if spec[0] == p and
                state["records"].get(n, {}).get("status") not in ("done", "na")]
+    decision = current_decision(state)
+    if decision and "id" not in decision:
+        decision["id"] = uuid.uuid4().hex[:16]
+        save(path, state)
+    if action == "pulse":
+        print(json.dumps(pulse(state, pending)))
+        return 0
+    if action in ("reserve", "resolve"):
+        result = alert(state, args)
+        save(path, state)
+        print(json.dumps(result))
+        return 0
     if action in ("ask", "answer"):
+        if action == "answer" and (args.decision or (decision and "alert" in decision)):
+            require(decision and args.decision == decision["id"], "Reply does not match the open decision")
         consult(state, action, pending, args.step)
+        if action == "ask":
+            current_decision(state)["id"] = uuid.uuid4().hex[:16]
         question = open_question(state)
         save(path, state)
     if action == "dispatch":
@@ -322,6 +391,8 @@ def execute(args, path):
         print(f"Passed phase {p}")
         return 0
     print("Product mode:", state["product_mode"])
+    if current_decision(state):
+        print("Decision", current_decision(state)["id"])
     if question:
         print("Awaiting clarification for", question["step"] or "phase", question["question"])
     if waiting(state):
@@ -344,9 +415,12 @@ def execute(args, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices="start resume brief dispatch ask answer record gate reopen check".split())
+    parser.add_argument("action", choices="start resume pulse reserve resolve brief dispatch ask answer record gate reopen check".split())
     parser.add_argument("root", type=Path)
     parser.add_argument("--mode", choices=MODES)
+    parser.add_argument("--decision")
+    parser.add_argument("--channel", choices=("slack", "whatsapp"))
+    parser.add_argument("--outcome", choices=("sent", "failed", "unknown"))
     parser.add_argument("--step", type=int)
     parser.add_argument("--phase", type=int)
     parser.add_argument("--reason")
@@ -355,6 +429,8 @@ def main():
     parser.add_argument("--run", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:
+        if args.action == "start":
+            require(args.mode, "MVP or consultative?")
         args.root = args.root.resolve(strict=True)
         with locked(args.root) as path:
             return execute(args, path)

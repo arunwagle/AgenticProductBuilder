@@ -4,6 +4,8 @@ Set `L` to the absolute path of this skill's scripts/lifecycle.py and run from t
 
 ## Start, dispatch, resume
 
+For a new build without a specified mode, ask only “MVP or consultative?” before initialization. The following example assumes the user selected MVP. Use [background work and mobile decisions](away.md) for scheduled continuation and alerts.
+
 ```sh
 python3 "$L" start . --mode mvp
 python3 "$L" resume .
@@ -12,7 +14,7 @@ python3 "$L" dispatch .
 
 Start once, including for existing repositories. Import existing work by checking it against the catalog in order. Preserve the existing delivery ledger. On later sessions use resume, inspect .apb/state.json for completed results and blocked reasons, review Git changes and verify the latest working example before continuing. A checkpoint is not authority to repeat a side effect. Inspect the destination before retrying an interrupted push, migration, purchase or release.
 
-For consultative builds substitute `--mode consultative` at start. The default is mvp. Resume never changes modes. Older version 1 checkpoints default to MVP, label closed records as legacy and require revalidation of active work. Reopen phase 3 if legacy integration evidence is missing.
+For consultative builds substitute `--mode consultative` at start. A new project requires an explicit choice. Resume never changes modes. Older version 1 checkpoints default to MVP, label closed records as legacy and require revalidation of active work. Reopen phase 3 if legacy integration evidence is missing.
 
 ### Assign work
 
