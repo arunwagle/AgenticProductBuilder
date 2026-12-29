@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agentic Product Builder"
+  short_description: "Build and verify a product from a use case"
+  default_prompt: "Use $agentic-product-builder to turn my use case into a tested product and document the architecture decisions."

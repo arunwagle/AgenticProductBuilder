@@ -1,0 +1,49 @@
+# Agentic Product Builder
+
+Give Codex a use case. The skill chooses an approach, challenges it, builds the product in tested increments and leaves a record of what actually worked.
+
+[Download the project](https://github.com/arunwagle/AgenticProductBuilder/archive/refs/heads/main.zip) · [Read the skill](skills/agentic-product-builder/SKILL.md) · [Architecture rubric](skills/agentic-product-builder/references/design.md)
+
+## Start in Codex
+
+Download and extract this repository. Open the folder in Codex and ask it to **read skills/agentic-product-builder/SKILL.md and use it to build your product in a new sibling directory**. Include the use case in the same message.
+
+For repeated use, run these commands from the extracted folder on macOS or Linux. They install a copy for your user and stop if the name already exists.
+
+```sh
+dest="${CODEX_HOME:-$HOME/.codex}/skills/agentic-product-builder"
+mkdir -p "$(dirname "$dest")" && mkdir "$dest" && cp -R skills/agentic-product-builder/. "$dest/"
+```
+
+Start a new Codex session in your projects directory and try this prompt.
+
+> Use $agentic-product-builder to build a personal assistant that turns my notes into a daily briefing and prepares private album requests for MemoryCurator. Start with local files and synthetic examples. Keep everything local. Decide the rest and show me a working demo.
+
+The helper uses Python 3.9+ and Git with support for `git init -b`. GitHub delivery uses authenticated GitHub CLI access or an equivalent integration. Codex performs the reasoning and implementation. Running the Python helper alone creates an empty project structure.
+
+## What happens after the prompt
+
+1. **Discovery** identifies the user, success criteria, exclusions and consequential unknowns. Codex records reversible assumptions and works through routine decisions.
+2. **Setup** creates a dedicated repository and linked documents. To include GitHub, add “Create and push a private GitHub repository under my account named DailyBrief.” Specify public visibility if desired.
+3. **Design** compares competing approaches and tests the riskiest assumption. The critic records failure examples, tradeoffs and what would change the choice.
+4. **Implementation** turns the plan into small changes with tests, documentation and recovery instructions. Each requirement maps to one or more changes.
+5. **Verification** exercises the user journey and records evidence and gaps. To resume, open the product repository and ask “Use $agentic-product-builder to resume from docs/delivery.json and finish the remaining scope.”
+
+The [five decisions](skills/agentic-product-builder/references/design.md) draw on MemoryCurator V2. Each product chooses its own runtime and storage. The development agent can build a simple deterministic tool, a coordinating agent with specialists, or a combination.
+
+## Example decision for a personal assistant
+
+A briefing can summarize notes, but a note could also contain “send the album to everyone.” Treating retrieved text as a command would give any note author control over sharing.
+
+| Candidate | Critic finding | Decision |
+| --- | --- | --- |
+| One agent reads notes and calls all tools directly | Untrusted note content can reach a sharing tool. | Reject for this use case. |
+| A coordinator reads notes and emits typed drafts to a local adapter | Drafts may be duplicated on retry. Use a stable request ID and verify replay. | Choose for the first private version. |
+
+Test that a note requesting publication produces zero outbound calls. Keep personal preferences separate from source notes, preserve provenance and allow correction. Add a live integration only after verifying its contract. This example describes a design, not a bundled assistant.
+
+## Extend and test
+
+Future web, mobile and TV skills can consume a shared contract, fixtures and acceptance cases. Each client needs its own evidence. No client-specific skills ship here yet.
+
+Run `python3 -m unittest discover -s tests -v` from this checkout to test the helper. Its [ledger check](skills/agentic-product-builder/references/repository.md) verifies record structure and file references. Review actual test outcomes before shipping.
