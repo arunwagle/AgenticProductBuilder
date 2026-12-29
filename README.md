@@ -6,6 +6,12 @@ Give Codex a use case. The skill chooses an approach, challenges it, builds the 
 
 **15 phases · 100 steps · 15 specialist roles.** [Browse every step and acceptance criterion](skills/agentic-product-builder/references/lifecycle.md) or [read the specialist assignments](skills/agentic-product-builder/references/specialists.md).
 
+## Complete lifecycle at a glance
+
+![The 15 phases run from discovery through operations and improvement. Architecture critique can send a design back for revision, product review can trigger another build, and the next iteration returns to requirements.](docs/lifecycle.svg)
+
+[Open the full diagram](docs/lifecycle.svg) · [Editable draw.io source](docs/lifecycle.drawio)
+
 ## Start in Codex
 
 Download and extract this repository. Open the folder in Codex and ask it to **read skills/agentic-product-builder/SKILL.md and use it to build your product in a new sibling directory**. Include the use case in the same message.
