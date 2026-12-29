@@ -20,7 +20,7 @@ For a new use case, ask exactly **“MVP or consultative?”** as the only openi
 
 ## While the user is away
 
-Follow [background work and mobile decisions](references/away.md) for unattended builds and saved questions. Keep the original chat as the reply channel. Use the available host scheduler for authorized ongoing runs and verify its actual status. Keep independent work moving. Never infer consent from silence or send external notifications without an authorized destination.
+For cloud builds follow [on-demand cloud execution](references/cloud.md). Use the cloud conversation and durable private project state. Do not depend on a local heartbeat. For local builds follow [background work and mobile decisions](references/away.md) for unattended builds and saved questions. Keep the original chat as the reply channel. Use the available host scheduler for authorized ongoing runs and verify its actual status. Keep independent work moving. Never infer consent from silence or send external notifications without an authorized destination.
 
 ## Coordinate the lifecycle
 

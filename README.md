@@ -6,7 +6,17 @@ Give Codex a use case. The skill chooses an approach, challenges it, builds the 
 
 **15 phases · 100 steps · 15 specialist roles.** [Read the detailed 100-step guide](docs/lifecycle/README.md), [browse the step catalog](skills/agentic-product-builder/references/lifecycle.md) or [read the specialist assignments](skills/agentic-product-builder/references/specialists.md).
 
-## Start with one prompt
+## Run in the cloud with your computer off
+
+Start a new chat, choose **Work in → Cloud** and select the default environment or a cloud environment with access to this repository. On mobile, open Codex and select Cloud. Try this prompt with synthetic data.
+
+> Use Agentic Product Builder from https://github.com/arunwagle/AgenticProductBuilder in MVP mode. Build a tiny offline app that turns three sample notes into a daily briefing. Use only synthetic data. Run the tests and show me the working result. Keep it separate from the public builder and do not publish it.
+
+For a real project, connect a private product repository so code, checkpoints and evidence can survive a fresh task. Keep the public builder separate. In consultative mode, return to the same cloud chat to answer a saved question. Cloud tasks consume your account's usage allowance while working. No standing server or recurring schedule is required.
+
+[Cloud setup](https://learn.chatgpt.com/docs/cloud) · [How cloud builds resume](skills/agentic-product-builder/references/cloud.md) · [Cloud checkpoint test](https://github.com/arunwagle/AgenticProductBuilder/actions/workflows/cloud-check.yml)
+
+## Start locally with one prompt
 
 Open Codex in the folder where you keep your projects. Paste this message and replace the example with your idea.
 
@@ -47,7 +57,7 @@ Both modes use the same quality gates. The runner groups detailed offline assign
 
 ## Answer from your phone
 
-Use [Codex on mobile](https://learn.chatgpt.com/docs/mobile) to continue the same chat in the ChatGPT mobile app. Connect your computer once and enable notifications on your phone. Keep the computer awake and online with the desktop app running for local projects. Availability depends on your device and workspace.
+For a cloud task, reopen the cloud conversation directly. For a local project, use [Codex on mobile](https://learn.chatgpt.com/docs/mobile) to continue the same chat in the ChatGPT mobile app. Connect your computer once and enable notifications on your phone. Keep the computer awake and online with the desktop app running for local projects. Availability depends on your device and workspace.
 
 > Build my briefing assistant in consultative mode. Keep working while I’m away. When you need a decision, recommend an option in this chat and continue anything independent.
 

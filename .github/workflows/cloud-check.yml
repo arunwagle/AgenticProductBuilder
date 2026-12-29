@@ -1,0 +1,37 @@
+name: Cloud checkpoint test
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pause:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Start synthetic discovery and pause for a decision
+        run: python3 scripts/cloud_check.py pause
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: synthetic-checkpoint
+          path: ${{ runner.temp }}/synthetic-checkpoint.json
+          retention-days: 1
+          if-no-files-found: error
+  resume:
+    needs: pause
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: synthetic-checkpoint
+          path: ${{ runner.temp }}
+      - name: Restore the question and dispatch the next specialist
+        run: python3 scripts/cloud_check.py resume
