@@ -16,7 +16,7 @@ def initialize(root):
     root.mkdir(parents=True, exist_ok=False)
     subprocess.run(["git", "init", "-b", "main", str(root)], check=True)
     (root / "docs").mkdir()
-    (root / ".gitignore").write_text(".env\n.env.*\n.DS_Store\n__pycache__/\n.venv/\nnode_modules/\n")
+    (root / ".gitignore").write_text(".env\n.env.*\n.DS_Store\n__pycache__/\n.venv/\nnode_modules/\n.apb/.lock\n")
     (root / "README.md").write_text("# " + root.name + "\n\n" + "\n".join(
         f"- [{name.title()}](docs/{name}.md)" for name in
         ("requirements", "plan", "design", "verification")) + "\n")

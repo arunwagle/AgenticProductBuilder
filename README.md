@@ -4,6 +4,8 @@ Give Codex a use case. The skill chooses an approach, challenges it, builds the 
 
 [Download the project](https://github.com/arunwagle/AgenticProductBuilder/archive/refs/heads/main.zip) · [Read the skill](skills/agentic-product-builder/SKILL.md) · [Architecture rubric](skills/agentic-product-builder/references/design.md)
 
+**15 phases · 100 steps · 15 specialist roles.** [Browse every step and acceptance criterion](skills/agentic-product-builder/references/lifecycle.md) or [read the specialist assignments](skills/agentic-product-builder/references/specialists.md).
+
 ## Start in Codex
 
 Download and extract this repository. Open the folder in Codex and ask it to **read skills/agentic-product-builder/SKILL.md and use it to build your product in a new sibling directory**. Include the use case in the same message.
@@ -21,13 +23,30 @@ Start a new Codex session in your projects directory and try this prompt.
 
 The helper uses Python 3.9+ and Git with support for `git init -b`. GitHub delivery uses authenticated GitHub CLI access or an equivalent integration. Codex performs the reasoning and implementation. Running the Python helper alone creates an empty project structure.
 
+## How work survives a session
+
+Codex coordinates specialists, reviews their evidence and calls the [checkpoint runner](skills/agentic-product-builder/references/execution.md). The runner requires macOS or Linux and Python 3.9+. Separate agents depend on host support and permission. A single agent can perform the same role passes with disclosed self-review.
+
+| Phases | Steps | What gets checked |
+| --- | --- | --- |
+| Discovery, setup, requirements and planning | 1–28 | User need, repository, measurable requirements and scope |
+| Agent design and critique | 29–45 | Five decisions, competing designs, critic findings and selection |
+| Technical design, UX and implementation plan | 46–66 | Contracts, experience, dependency order and mapped tests |
+| Implementation, qualification and hardening | 67–86 | Verified slices, regression and qualification runs, critic decisions |
+| Packaging and delivery | 87–91 | Package review, installation smoke test and actual release status |
+| Operations and evolution | 92–100 | Operational evidence, feedback, next iteration and retirement decisions |
+
+Every phase requires recorded results and evidence. Four gates require structured critique and three run product-specific checks. The runner checks hashes and exit codes. The coordinator remains responsible for reviewing the substance of evidence and rechecking changed code. No background service runs after a session ends.
+
+Keep `.apb/state.json` with the product and its evidence. In a fresh session open the product and say **“Use $agentic-product-builder to resume this product from its saved checkpoint.”** Existing products with only docs/delivery.json can start the lifecycle and validate their prior work without recreating the repository.
+
 ## What happens after the prompt
 
 1. **Discovery** identifies the user, success criteria, exclusions and consequential unknowns. Codex records reversible assumptions and works through routine decisions.
 2. **Setup** creates a dedicated repository and linked documents. To include GitHub, add “Create and push a private GitHub repository under my account named DailyBrief.” Specify public visibility if desired.
 3. **Design** compares competing approaches and tests the riskiest assumption. The critic records failure examples, tradeoffs and what would change the choice.
 4. **Implementation** turns the plan into small changes with tests, documentation and recovery instructions. Each requirement maps to one or more changes.
-5. **Verification** exercises the user journey and records evidence and gaps. To resume, open the product repository and ask “Use $agentic-product-builder to resume from docs/delivery.json and finish the remaining scope.”
+5. **Verification** exercises the user journey and records evidence and gaps. To resume, open the product repository and ask “Use $agentic-product-builder to resume from .apb/state.json and finish the remaining scope.”
 
 The [five decisions](skills/agentic-product-builder/references/design.md) draw on MemoryCurator V2. Each product chooses its own runtime and storage. The development agent can build a simple deterministic tool, a coordinating agent with specialists, or a combination.
 
