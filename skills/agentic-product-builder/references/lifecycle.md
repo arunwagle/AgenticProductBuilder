@@ -1,5 +1,7 @@
 # Product lifecycle
 
+[Detailed guide to all 100 steps](https://github.com/arunwagle/AgenticProductBuilder/blob/main/docs/lifecycle/README.md)
+
 Use the step numbers as stable identifiers. Each primary owner coordinates contributors and returns evidence for review. Distinguish plans, observed results and outstanding work.
 
 ## 1. Product ideation and discovery

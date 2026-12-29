@@ -4,7 +4,7 @@ Give Codex a use case. The skill chooses an approach, challenges it, builds the 
 
 [Download the project](https://github.com/arunwagle/AgenticProductBuilder/archive/refs/heads/main.zip) · [Read the skill](skills/agentic-product-builder/SKILL.md) · [Architecture rubric](skills/agentic-product-builder/references/design.md)
 
-**15 phases · 100 steps · 15 specialist roles.** [Browse every step and acceptance criterion](skills/agentic-product-builder/references/lifecycle.md) or [read the specialist assignments](skills/agentic-product-builder/references/specialists.md).
+**15 phases · 100 steps · 15 specialist roles.** [Read the detailed 100-step guide](docs/lifecycle/README.md), [browse the step catalog](skills/agentic-product-builder/references/lifecycle.md) or [read the specialist assignments](skills/agentic-product-builder/references/specialists.md).
 
 ## Complete lifecycle at a glance
 
